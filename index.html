@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATM Machine</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #07090f; color: #f1f5f9; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.45; pointer-events: none; }
+  .orb-1 { width: 380px; height: 380px; background: #0ea5e9; top: -120px; left: -90px; }
+  .orb-2 { width: 340px; height: 340px; background: #16a34a; bottom: -130px; right: -70px; }
+
+  .atm {
+    position: relative; z-index: 1; width: min(94vw, 560px);
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 28px; box-shadow: 0 30px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    padding: 28px 26px 24px;
+  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { font-size: 22px; font-weight: 800; letter-spacing: 0.04em; }
+  .brand span { color: #38bdf8; }
+  .lang-btn {
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    color: #e2e8f0; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 99px; padding: 8px 14px;
+  }
+  .lang-btn:hover { border-color: #38bdf8; }
+  .timer { font-size: 12px; color: #94a3b8; margin-top: 6px; text-align: right; min-height: 15px; }
+  .timer.warn { color: #f87171; font-weight: 700; }
+
+  .screen { display: none; margin-top: 18px; }
+  .screen.active { display: block; }
+  h2 { font-size: 20px; font-weight: 700; }
+  .hint { font-size: 13px; color: #94a3b8; margin-top: 6px; line-height: 1.5; }
+
+  .card-visual {
+    margin: 16px 0; padding: 18px; border-radius: 16px;
+    background: linear-gradient(135deg, #0c4a6e, #0369a1 55%, #0ea5e9);
+    box-shadow: 0 12px 30px rgba(2, 132, 199, 0.35);
+  }
+  .card-visual .chip { font-size: 26px; }
+  .card-visual .num { font-size: 20px; letter-spacing: 0.14em; font-weight: 700; margin-top: 10px; font-family: monospace; }
+  .card-visual .row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; letter-spacing: 0.1em; color: #bae6fd; }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: #cbd5e1; margin: 14px 0 6px; }
+  input[type=text], input[type=password], input[type=tel] {
+    width: 100%; padding: 13px 14px; font-size: 17px; letter-spacing: 0.08em;
+    color: #f1f5f9; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; outline: none; font-family: inherit;
+  }
+  input:focus { border-color: #38bdf8; }
+  .demo {
+    margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.7;
+    background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #bae6fd;
+  }
+  .demo b { color: #fff; font-family: monospace; letter-spacing: 0.06em; }
+
+  .btn {
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    color: #04121a; background: #38bdf8; border: none; border-radius: 12px;
+    padding: 13px 18px; width: 100%; margin-top: 14px; transition: filter 0.15s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.ghost { background: rgba(255,255,255,0.07); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.16); }
+  .btn.danger { background: rgba(248, 113, 113, 0.15); color: #fca5a5; border: 1px solid rgba(248,113,113,0.4); }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn { flex: 1; }
+
+  .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+  .msg.err { color: #f87171; }
+  .msg.ok { color: #4ade80; }
+
+  .dots { display: flex; gap: 12px; justify-content: center; margin: 20px 0 6px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #64748b; }
+  .dot.on { background: #38bdf8; border-color: #38bdf8; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .key {
+    font-family: inherit; font-size: 20px; font-weight: 700; cursor: pointer; padding: 14px 0;
+    color: #f1f5f9; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+  }
+  .key:hover { background: rgba(56,189,248,0.14); border-color: #38bdf8; }
+  .key.fn { font-size: 13px; letter-spacing: 0.06em; color: #fbbf24; }
+  .key.go { color: #4ade80; }
+
+  .balance-box { text-align: center; padding: 18px; border-radius: 16px; background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.3); margin-top: 14px; }
+  .balance-box .lbl { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #94a3b8; }
+  .balance-box .amt { font-size: 36px; font-weight: 800; color: #4ade80; margin-top: 4px; }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .menu-btn {
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; padding: 16px 10px;
+    color: #f1f5f9; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); border-radius: 14px;
+    text-align: center;
+  }
+  .menu-btn:hover { background: rgba(56,189,248,0.14); border-color: #38bdf8; }
+  .menu-btn small { display: block; font-size: 20px; margin-bottom: 4px; }
+
+  .display-amt {
+    text-align: center; font-size: 34px; font-weight: 800; padding: 16px 0 4px; min-height: 66px;
+  }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+  .quick button {
+    font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; padding: 9px 14px;
+    color: #e2e8f0; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 99px;
+  }
+  .quick button:hover { border-color: #38bdf8; color: #fff; }
+
+  .receipt { background: #f8fafc; color: #0f172a; border-radius: 10px; padding: 18px; margin-top: 14px; font-family: monospace; font-size: 14px; line-height: 1.9; }
+  .receipt .r-title { text-align: center; font-weight: 800; letter-spacing: 0.1em; }
+  .receipt .r-line { display: flex; justify-content: space-between; border-bottom: 1px dashed #cbd5e1; }
+  .receipt .r-center { text-align: center; color: #475569; }
+
+  .txn { display: flex; justify-content: space-between; gap: 10px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 14px; }
+  .txn .t-type { font-weight: 700; }
+  .txn .t-date { color: #94a3b8; font-size: 12px; margin-top: 2px; }
+  .txn .t-amt { font-weight: 800; white-space: nowrap; }
+  .txn .t-amt.neg { color: #f87171; }
+  .txn .t-amt.pos { color: #4ade80; }
+  .empty { text-align: center; color: #94a3b8; font-size: 14px; padding: 18px 0; }
+  .footer { margin-top: 20px; text-align: center; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #64748b; }
+  .footer span { color: #38bdf8; }
+  @media (max-width: 480px) { .atm { padding: 22px 16px 18px; } .menu-grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <main class="atm">
+    <div class="topbar">
+      <div class="brand">🏧 ATM <span>Machine</span></div>
+      <button class="lang-btn" id="langBtn" type="button">हिंदी</button>
+    </div>
+    <div class="timer" id="sessionTimer"></div>
+
+    <!-- WELCOME -->
+    <section class="screen active" id="screen-welcome">
+      <h2 data-i18n="welcomeTitle">Welcome to ATM</h2>
+      <p class="hint" data-i18n="welcomeHint">Enter your 16-digit card number to continue, or open a new account.</p>
+      <div class="card-visual">
+        <div class="chip">💳</div>
+        <div class="num" id="welcomeCardNum">•••• •••• •••• ••••</div>
+        <div class="row"><span>ARYAN BANK</span><span>DEBIT CARD</span></div>
+      </div>
+      <label data-i18n="cardNumber">Card Number</label>
+      <input type="tel" id="cardInput" inputmode="numeric" autocomplete="off" placeholder="1234 5678 9012 3456" maxlength="19">
+      <button class="btn" id="btnToPin" type="button" data-i18n="continueBtn">Continue →</button>
+      <button class="btn ghost" id="btnNewAccount" type="button" data-i18n="newAccountBtn">Open a New Account</button>
+      <div class="demo"><span data-i18n="demoTitle">Demo account — try it now:</span><br><span data-i18n="demoCard">Card:</span> <b>1234 5678 9012 3456</b><br><span data-i18n="demoPin">PIN:</span> <b>1234</b></div>
+      <div class="msg err" id="welcomeMsg"></div>
+    </section>
+
+    <!-- NEW ACCOUNT -->
+    <section class="screen" id="screen-new">
+      <h2 data-i18n="newTitle">Open a New Account</h2>
+      <p class="hint" data-i18n="newHint">New account gets ₹5,000 opening balance.</p>
+      <label data-i18n="yourName">Your Name</label>
+      <input type="text" id="newName" autocomplete="off" placeholder="Aryan">
+      <label data-i18n="setPin">Set 4-digit PIN</label>
+      <input type="password" id="newPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <label data-i18n="confirmPin">Confirm PIN</label>
+      <input type="password" id="newPin2" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <button class="btn" id="btnCreate" type="button" data-i18n="createBtn">Create Account</button>
+      <button class="btn ghost" id="btnNewBack" type="button" data-i18n="backBtn">← Back</button>
+      <div class="msg" id="newMsg"></div>
+      <div id="newResult" style="display:none">
+        <div class="receipt">
+          <div class="r-title" data-i18n="accountCreated">ACCOUNT CREATED</div>
+          <div class="r-line"><span data-i18n="cardNumber">Card Number</span><span id="newCardNo"></span></div>
+          <div class="r-line"><span data-i18n="yourName">Your Name</span><span id="newCardName"></span></div>
+          <div class="r-line"><span data-i18n="balance">Balance</span><span>₹5,000</span></div>
+          <div class="r-center" data-i18n="saveCardNote">Note your card number &amp; PIN safely.</div>
+        </div>
+        <button class="btn" id="btnNewGoLogin" type="button" data-i18n="goLoginBtn">Go to Login →</button>
+      </div>
+    </section>
+
+    <!-- PIN -->
+    <section class="screen" id="screen-pin">
+      <h2 data-i18n="pinTitle">Enter your PIN</h2>
+      <p class="hint"><span data-i18n="cardLabel">Card:</span> <b id="pinCardLabel"></b></p>
+      <div class="dots"><span class="dot" id="dot0"></span><span class="dot" id="dot1"></span><span class="dot" id="dot2"></span><span class="dot" id="dot3"></span></div>
+      <div class="keypad" id="pinPad">
+        <button class="key" type="button" data-k="1">1</button><button class="key" type="button" data-k="2">2</button><button class="key" type="button" data-k="3">3</button>
+        <button class="key" type="button" data-k="4">4</button><button class="key" type="button" data-k="5">5</button><button class="key" type="button" data-k="6">6</button>
+        <button class="key" type="button" data-k="7">7</button><button class="key" type="button" data-k="8">8</button><button class="key" type="button" data-k="9">9</button>
+        <button class="key fn" type="button" data-k="clear" data-i18n="clearBtn">CLEAR</button><button class="key" type="button" data-k="0">0</button><button class="key fn" type="button" data-k="cancel" data-i18n="cancelBtn">CANCEL</button>
+      </div>
+      <button class="btn go" id="btnPinEnter" type="button" data-i18n="enterBtn" style="background:#16a34a;color:#fff">ENTER ✓</button>
+      <div class="msg err" id="pinMsg"></div>
+    </section>
+
+    <!-- BLOCKED -->
+    <section class="screen" id="screen-blocked">
+      <h2 data-i18n="blockedTitle">Card Blocked</h2>
+      <p class="hint" data-i18n="blockedHint">3 wrong PINs — your card is blocked. Enter your name and a new PIN to unblock it.</p>
+      <label data-i18n="yourName">Your Name</label>
+      <input type="text" id="unbName" autocomplete="off">
+      <label data-i18n="newPinLabel">New 4-digit PIN</label>
+      <input type="password" id="unbPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <button class="btn" id="btnUnblock" type="button" data-i18n="unblockBtn">Unblock Card</button>
+      <button class="btn ghost" id="btnBlkBack" type="button" data-i18n="backBtn">← Back</button>
+      <div class="msg" id="unbMsg"></div>
+    </section>
+
+    <!-- MENU -->
+    <section class="screen" id="screen-menu">
+      <h2><span data-i18n="hello">Hello</span>, <span id="menuName"></span> 👋</h2>
+      <div class="balance-box">
+        <div class="lbl" data-i18n="balance">Balance</div>
+        <div class="amt" id="menuBalance">₹0</div>
+      </div>
+      <div class="menu-grid">
+        <button class="menu-btn" type="button" id="mBalance"><small>💰</small><span data-i18n="balanceEnq">Balance Enquiry</span></button>
+        <button class="menu-btn" type="button" id="mWithdraw"><small>💵</small><span data-i18n="withdraw">Withdraw</span></button>
+        <button class="menu-btn" type="button" id="mDeposit"><small>📥</small><span data-i18n="deposit">Deposit</span></button>
+        <button class="menu-btn" type="button" id="mFast"><small>⚡</small><span data-i18n="fastCash">Fast Cash</span></button>
+        <button class="menu-btn" type="button" id="mTransfer"><small>↗️</small><span data-i18n="transfer">Transfer</span></button>
+        <button class="menu-btn" type="button" id="mStatement"><small>🧾</small><span data-i18n="statement">Mini Statement</span></button>
+        <button class="menu-btn" type="button" id="mPinChange"><small>🔐</small><span data-i18n="changePin">Change PIN</span></button>
+        <button class="menu-btn" type="button" id="mExit"><small>🚪</small><span data-i18n="exit">Exit</span></button>
+      </div>
+    </section>
+
+    <!-- AMOUNT -->
+    <section class="screen" id="screen-amount">
+      <h2 id="amtTitle">Withdraw</h2>
+      <p class="hint" id="amtHint"></p>
+      <div class="display-amt" id="amtDisplay">₹0</div>
+      <div class="quick" id="amtQuick"></div>
+      <div class="keypad" id="amtPad">
+        <button class="key" type="button" data-a="1">1</button><button class="key" type="button" data-a="2">2</button><button class="key" type="button" data-a="3">3</button>
+        <button class="key" type="button" data-a="4">4</button><button class="key" type="button" data-a="5">5</button><button class="key" type="button" data-a="6">6</button>
+        <button class="key" type="button" data-a="7">7</button><button class="key" type="button" data-a="8">8</button><button class="key" type="button" data-a="9">9</button>
+        <button class="key fn" type="button" data-a="clear" data-i18n="clearBtn">CLEAR</button><button class="key" type="button" data-a="0">0</button><button class="key fn" type="button" data-a="00">00</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" id="btnAmtCancel" type="button" data-i18n="cancelBtn">CANCEL</button>
+        <button class="btn" id="btnAmtConfirm" type="button" data-i18n="confirmBtn" style="background:#16a34a;color:#fff">CONFIRM ✓</button>
+      </div>
+      <div class="msg err" id="amtMsg"></div>
+    </section>
+
+    <!-- TRANSFER -->
+    <section class="screen" id="screen-transfer">
+      <h2 data-i18n="transfer">Transfer</h2>
+      <p class="hint" data-i18n="transferHint">Send money to another card on this ATM.</p>
+      <label data-i18n="toCard">Recipient Card Number</label>
+      <input type="tel" id="trTo" inputmode="numeric" autocomplete="off" placeholder="1234 5678 9012 3456" maxlength="19">
+      <label data-i18n="amountLabel">Amount (₹)</label>
+      <input type="tel" id="trAmt" inputmode="numeric" autocomplete="off" placeholder="1000">
+      <button class="btn" id="btnTrGo" type="button" data-i18n="sendBtn" style="background:#16a34a;color:#fff">Send Money →</button>
+      <button class="btn ghost" id="btnTrBack" type="button" data-i18n="backBtn">← Back</button>
+      <div class="msg err" id="trMsg"></div>
+    </section>
+
+    <!-- RECEIPT -->
+    <section class="screen" id="screen-receipt">
+      <h2 id="rcTitle">Done</h2>
+      <div class="receipt" id="rcBody"></div>
+      <button class="btn" id="btnRcDone" type="button" data-i18n="doneBtn">Done ✓</button>
+    </section>
+
+    <!-- STATEMENT -->
+    <section class="screen" id="screen-statement">
+      <h2 data-i18n="statement">Mini Statement</h2>
+      <p class="hint" data-i18n="stmtHint">Your last 10 transactions.</p>
+      <div id="stmtList" style="margin-top:10px"></div>
+      <button class="btn ghost" id="btnStmtBack" type="button" data-i18n="backBtn">← Back</button>
+    </section>
+
+    <!-- PIN CHANGE -->
+    <section class="screen" id="screen-pinchange">
+      <h2 data-i18n="changePin">Change PIN</h2>
+      <label data-i18n="oldPin">Old PIN</label>
+      <input type="password" id="pcOld" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <label data-i18n="newPinLabel">New 4-digit PIN</label>
+      <input type="password" id="pcNew" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <label data-i18n="confirmPin">Confirm New PIN</label>
+      <input type="password" id="pcNew2" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <button class="btn" id="btnPcSave" type="button" data-i18n="saveBtn" style="background:#16a34a;color:#fff">Save New PIN</button>
+      <button class="btn ghost" id="btnPcBack" type="button" data-i18n="backBtn">← Back</button>
+      <div class="msg" id="pcMsg"></div>
+    </section>
+
+    <p class="footer">ATM Machine &nbsp;•&nbsp; <span>aryanrana507</span></p>
+  </main>
+
+<script>
+  // ---------- storage (localStorage with in-memory fallback) ----------
+  const DB_KEY = 'atm-db-v1';
+  const LANG_KEY = 'atm-lang';
+  let memDb = null;
+  function storeRead() {
+    try { return localStorage.getItem(DB_KEY); } catch (e) { return memDb; }
+  }
+  function storeWrite(v) {
+    try { localStorage.setItem(DB_KEY, v); } catch (e) { memDb = v; }
+  }
+  function hashPin(pin) {
+    let h = 5381;
+    for (let i = 0; i < pin.length; i++) h = ((h << 5) + h + pin.charCodeAt(i)) >>> 0;
+    return 'h' + h.toString(16);
+  }
+  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+  function nowLabel() {
+    const d = new Date();
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ' ' +
+      d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  function digitsOnly(s) { return (s || '').replace(/\D/g, ''); }
+  function prettyCard(card) { return card.replace(/(\d{4})(?=\d)/g, '$1 '); }
+
+  // ---------- i18n ----------
+  const STR = {
+    en: {
+      welcomeTitle: 'Welcome to ATM', welcomeHint: 'Enter your 16-digit card number to continue, or open a new account.',
+      cardNumber: 'Card Number', continueBtn: 'Continue →', newAccountBtn: 'Open a New Account',
+      demoTitle: 'Demo account — try it now:', demoCard: 'Card:', demoPin: 'PIN:',
+      newTitle: 'Open a New Account', newHint: 'New account gets ₹5,000 opening balance.',
+      yourName: 'Your Name', setPin: 'Set 4-digit PIN', confirmPin: 'Confirm PIN', createBtn: 'Create Account',
+      backBtn: '← Back', accountCreated: 'ACCOUNT CREATED', saveCardNote: 'Note your card number & PIN safely.',
+      goLoginBtn: 'Go to Login →', pinTitle: 'Enter your PIN', cardLabel: 'Card:',
+      clearBtn: 'CLEAR', cancelBtn: 'CANCEL', enterBtn: 'ENTER ✓',
+      blockedTitle: 'Card Blocked', blockedHint: '3 wrong PINs — your card is blocked. Enter your name and a new PIN to unblock it.',
+      newPinLabel: 'New 4-digit PIN', unblockBtn: 'Unblock Card',
+      hello: 'Hello', balance: 'Balance', balanceEnq: 'Balance Enquiry', withdraw: 'Withdraw', deposit: 'Deposit',
+      fastCash: 'Fast Cash', transfer: 'Transfer', statement: 'Mini Statement', changePin: 'Change PIN', exit: 'Exit',
+      confirmBtn: 'CONFIRM ✓', sendBtn: 'Send Money →', doneBtn: 'Done ✓', saveBtn: 'Save New PIN',
+      transferHint: 'Send money to another card on this ATM.', toCard: 'Recipient Card Number', amountLabel: 'Amount (₹)',
+      stmtHint: 'Your last 10 transactions.', oldPin: 'Old PIN',
+      errCard16: 'Enter a valid 16-digit card number.', errCardNotFound: 'Card not found. Check the number or open a new account.',
+      errWrongPin: 'Wrong PIN. ', errAttemptsLeft: ' attempts left.', errBlocked: 'Card blocked after 3 wrong PINs.',
+      errName: 'Enter your name.', errPin4: 'PIN must be exactly 4 digits.', errPinMatch: 'PINs do not match.',
+      errNameWrong: 'Name does not match this card.', okUnblocked: 'Card unblocked! Login with your new PIN.',
+      okPinChanged: 'PIN changed successfully!', errOldPin: 'Old PIN is wrong.',
+      errAmt: 'Enter an amount above ₹0.', errMultiple100: 'Amount must be in multiples of ₹100.',
+      errInsufficient: 'Insufficient balance.', errDaily: 'Daily limit ₹40,000 exceeded. Remaining today: ',
+      errSelf: 'Cannot transfer to your own card.', errToNotFound: 'Recipient card not found.',
+      okWithdraw: 'Cash Withdrawal', okDeposit: 'Cash Deposit', okTransfer: 'Transfer', okFast: 'Fast Cash',
+      notes: 'Notes', txnDate: 'Date', txnType: 'Type', txnAmount: 'Amount', txnBalance: 'Balance', txnTo: 'To', txnFrom: 'From',
+      sessionEnd: 'Session ends in ', sessionExpired: 'Session expired. Please login again.',
+      noTxns: 'No transactions yet.', opening: 'Opening Balance', received: 'Received from', sent: 'Sent to'
+    },
+    hi: {
+      welcomeTitle: 'ATM में स्वागत है', welcomeHint: 'जारी रखने के लिए अपना 16 अंकों का कार्ड नंबर डालें, या नया खाता खोलें।',
+      cardNumber: 'कार्ड नंबर', continueBtn: 'आगे बढ़ें →', newAccountBtn: 'नया खाता खोलें',
+      demoTitle: 'डेमो खाता — अभी आज़माएँ:', demoCard: 'कार्ड:', demoPin: 'PIN:',
+      newTitle: 'नया खाता खोलें', newHint: 'नए खाते में ₹5,000 शुरुआती बैलेंस मिलेगा।',
+      yourName: 'आपका नाम', setPin: '4 अंकों का PIN बनाएँ', confirmPin: 'PIN फिर से डालें', createBtn: 'खाता बनाएँ',
+      backBtn: '← वापस', accountCreated: 'खाता बन गया', saveCardNote: 'कार्ड नंबर और PIN संभाल कर रखें।',
+      goLoginBtn: 'लॉगिन पर जाएँ →', pinTitle: 'अपना PIN डालें', cardLabel: 'कार्ड:',
+      clearBtn: 'साफ़ करें', cancelBtn: 'रद्द करें', enterBtn: 'दर्ज करें ✓',
+      blockedTitle: 'कार्ड ब्लॉक हो गया', blockedHint: '3 बार गलत PIN — कार्ड ब्लॉक है। नाम और नया PIN डालकर अनब्लॉक करें।',
+      newPinLabel: 'नया 4 अंकों का PIN', unblockBtn: 'कार्ड अनब्लॉक करें',
+      hello: 'नमस्ते', balance: 'बैलेंस', balanceEnq: 'बैलेंस देखें', withdraw: 'पैसे निकालें', deposit: 'पैसे जमा करें',
+      fastCash: 'फास्ट कैश', transfer: 'ट्रांसफर', statement: 'मिनी स्टेटमेंट', changePin: 'PIN बदलें', exit: 'बाहर निकलें',
+      confirmBtn: 'पुष्टि करें ✓', sendBtn: 'पैसे भेजें →', doneBtn: 'हो गया ✓', saveBtn: 'नया PIN सहेजें',
+      transferHint: 'इस ATM के दूसरे कार्ड पर पैसे भेजें।', toCard: 'पाने वाले का कार्ड नंबर', amountLabel: 'राशि (₹)',
+      stmtHint: 'आपके आखिरी 10 लेन-देन।', oldPin: 'पुराना PIN',
+      errCard16: 'सही 16 अंकों का कार्ड नंबर डालें।', errCardNotFound: 'कार्ड नहीं मिला। नंबर जाँचें या नया खाता खोलें।',
+      errWrongPin: 'गलत PIN। ', errAttemptsLeft: ' मौके बचे हैं।', errBlocked: '3 बार गलत PIN के बाद कार्ड ब्लॉक हो गया।',
+      errName: 'अपना नाम डालें।', errPin4: 'PIN ठीक 4 अंकों का होना चाहिए।', errPinMatch: 'PIN मेल नहीं खा रहे।',
+      errNameWrong: 'नाम इस कार्ड से मेल नहीं खाता।', okUnblocked: 'कार्ड अनब्लॉक हो गया! नए PIN से लॉगिन करें।',
+      okPinChanged: 'PIN सफलतापूर्वक बदल गया!', errOldPin: 'पुराना PIN गलत है।',
+      errAmt: '₹0 से ज़्यादा राशि डालें।', errMultiple100: 'राशि ₹100 के गुणकों में होनी चाहिए।',
+      errInsufficient: 'बैलेंस कम है।', errDaily: 'दैनिक सीमा ₹40,000 पार हो गई। आज बचा: ',
+      errSelf: 'अपने ही कार्ड पर ट्रांसफर नहीं कर सकते।', errToNotFound: 'पाने वाले का कार्ड नहीं मिला।',
+      okWithdraw: 'नकद निकासी', okDeposit: 'नकद जमा', okTransfer: 'ट्रांसफर', okFast: 'फास्ट कैश',
+      notes: 'नोट', txnDate: 'तारीख', txnType: 'प्रकार', txnAmount: 'राशि', txnBalance: 'बैलेंस', txnTo: 'को', txnFrom: 'से',
+      sessionEnd: 'सत्र समाप्त होने में ', sessionExpired: 'सत्र समाप्त हो गया। कृपया फिर से लॉगिन करें।',
+      noTxns: 'अभी कोई लेन-देन नहीं है।', opening: 'शुरुआती बैलेंस', received: 'प्राप्त —', sent: 'भेजा —'
+    }
+  };
+  let lang = 'en';
+  try { lang = localStorage.getItem(LANG_KEY) || 'en'; } catch (e) {}
+  function t(k) { return (STR[lang] && STR[lang][k]) || STR.en[k] || k; }
+  function applyLang() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      if (STR[lang][k]) el.textContent = STR[lang][k];
+    });
+    document.getElementById('langBtn').textContent = lang === 'en' ? 'हिंदी' : 'English';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    if (session) renderMenu();
+  }
+
+  // ---------- database ----------
+  function loadDb() {
+    try {
+      const raw = storeRead();
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    const db = { accounts: {} };
+    db.accounts['1234567890123456'] = {
+      name: 'Aryan', card: '1234567890123456', pinHash: hashPin('1234'), balance: 5000,
+      txns: [{ id: 1, type: 'opening', amount: 5000, date: nowLabel(), after: 5000 }],
+      failed: 0, blocked: false, daily: { date: todayStr(), total: 0 }
+    };
+    saveDb(db);
+    return db;
+  }
+  function saveDb(db) { storeWrite(JSON.stringify(db)); }
+  let db = loadDb();
+  let session = null; // { card }
+  let lastActive = Date.now();
+  const SESSION_MS = 5 * 60 * 1000;
+  const DAILY_LIMIT = 40000;
+  let nextTxnId = 1000;
+
+  function acct() { return session ? db.accounts[session.card] : null; }
+  function touch() { lastActive = Date.now(); }
+  document.addEventListener('click', touch);
+  document.addEventListener('keydown', touch);
+  setInterval(() => {
+    if (!session) { document.getElementById('sessionTimer').textContent = ''; return; }
+    const left = SESSION_MS - (Date.now() - lastActive);
+    const el = document.getElementById('sessionTimer');
+    if (left <= 0) {
+      logout();
+      showMsg('welcomeMsg', t('sessionExpired'), true);
+      return;
+    }
+    const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+    el.textContent = t('sessionEnd') + m + ':' + String(s).padStart(2, '0');
+    el.classList.toggle('warn', left < 60000);
+  }, 1000);
+
+  // ---------- screens ----------
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+  function showMsg(id, text, isErr) {
+    const el = document.getElementById(id);
+    el.textContent = text || '';
+    el.className = 'msg' + (text ? (isErr ? ' err' : ' ok') : '');
+  }
+  function logout() {
+    session = null;
+    document.getElementById('sessionTimer').textContent = '';
+    showScreen('welcome');
+  }
+
+  // ---------- welcome ----------
+  const cardInput = document.getElementById('cardInput');
+  cardInput.addEventListener('input', () => {
+    const d = digitsOnly(cardInput.value).slice(0, 16);
+    cardInput.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+    document.getElementById('welcomeCardNum').textContent = cardInput.value || '•••• •••• •••• ••••';
+  });
+  document.getElementById('btnToPin').addEventListener('click', () => {
+    const card = digitsOnly(cardInput.value);
+    if (card.length !== 16) { showMsg('welcomeMsg', t('errCard16'), true); return; }
+    const a = db.accounts[card];
+    if (!a) { showMsg('welcomeMsg', t('errCardNotFound'), true); return; }
+    showMsg('welcomeMsg', '');
+    if (a.blocked) { showScreen('blocked'); return; }
+    startPin(card);
+  });
+  document.getElementById('btnNewAccount').addEventListener('click', () => {
+    showMsg('newMsg', '');
+    document.getElementById('newResult').style.display = 'none';
+    showScreen('new');
+  });
+  document.getElementById('btnNewBack').addEventListener('click', () => showScreen('welcome'));
+
+  // ---------- new account ----------
+  document.getElementById('btnCreate').addEventListener('click', () => {
+    const name = document.getElementById('newName').value.trim();
+    const p1 = document.getElementById('newPin').value;
+    const p2 = document.getElementById('newPin2').value;
+    if (!name) { showMsg('newMsg', t('errName'), true); return; }
+    if (!/^\d{4}$/.test(p1)) { showMsg('newMsg', t('errPin4'), true); return; }
+    if (p1 !== p2) { showMsg('newMsg', t('errPinMatch'), true); return; }
+    let card;
+    do { card = '4000' + String(Math.floor(Math.random() * 1e12)).padStart(12, '0'); } while (db.accounts[card]);
+    db.accounts[card] = {
+      name: name, card: card, pinHash: hashPin(p1), balance: 5000,
+      txns: [{ id: 1, type: 'opening', amount: 5000, date: nowLabel(), after: 5000 }],
+      failed: 0, blocked: false, daily: { date: todayStr(), total: 0 }
+    };
+    saveDb(db);
+    document.getElementById('newCardNo').textContent = prettyCard(card);
+    document.getElementById('newCardName').textContent = name;
+    document.getElementById('newResult').style.display = 'block';
+    showMsg('newMsg', '');
+    document.getElementById('newName').value = '';
+    document.getElementById('newPin').value = '';
+    document.getElementById('newPin2').value = '';
+    document.getElementById('btnNewGoLogin').onclick = () => {
+      cardInput.value = prettyCard(card);
+      document.getElementById('welcomeCardNum').textContent = prettyCard(card);
+      showScreen('welcome');
+    };
+  });
+
+  // ---------- PIN ----------
+  let pinCard = null, pinBuf = '';
+  function startPin(card) {
+    pinCard = card; pinBuf = '';
+    document.getElementById('pinCardLabel').textContent = prettyCard(card).slice(0, 5) + '•••• •••• ' + card.slice(12);
+    paintDots();
+    showMsg('pinMsg', '');
+    showScreen('pin');
+  }
+  function paintDots() {
+    for (let i = 0; i < 4; i++) document.getElementById('dot' + i).classList.toggle('on', i < pinBuf.length);
+  }
+  document.getElementById('pinPad').addEventListener('click', (e) => {
+    const k = e.target.getAttribute('data-k');
+    if (!k) return;
+    if (k === 'clear') pinBuf = '';
+    else if (k === 'cancel') { logout(); return; }
+    else if (/^\d$/.test(k) && pinBuf.length < 4) pinBuf += k;
+    paintDots();
+  });
+  document.getElementById('btnPinEnter').addEventListener('click', () => {
+    const a = db.accounts[pinCard];
+    if (!a) return;
+    if (pinBuf.length !== 4) { showMsg('pinMsg', t('errPin4'), true); return; }
+    if (hashPin(pinBuf) === a.pinHash) {
+      a.failed = 0; saveDb(db);
+      session = { card: pinCard };
+      touch();
+      renderMenu();
+      showScreen('menu');
+    } else {
+      a.failed++;
+      if (a.failed >= 3) {
+        a.blocked = true; saveDb(db);
+        showMsg('pinMsg', t('errBlocked'), true);
+        setTimeout(() => showScreen('blocked'), 900);
+      } else {
+        saveDb(db);
+        showMsg('pinMsg', t('errWrongPin') + (3 - a.failed) + t('errAttemptsLeft'), true);
+      }
+      pinBuf = ''; paintDots();
+    }
+  });
+
+  // ---------- unblock ----------
+  document.getElementById('btnUnblock').addEventListener('click', () => {
+    const card = digitsOnly(cardInput.value);
+    const a = db.accounts[card];
+    const name = document.getElementById('unbName').value.trim();
+    const np = document.getElementById('unbPin').value;
+    if (!a) { showMsg('unbMsg', t('errCardNotFound'), true); return; }
+    if (!name) { showMsg('unbMsg', t('errName'), true); return; }
+    if (name.toLowerCase() !== a.name.toLowerCase()) { showMsg('unbMsg', t('errNameWrong'), true); return; }
+    if (!/^\d{4}$/.test(np)) { showMsg('unbMsg', t('errPin4'), true); return; }
+    a.pinHash = hashPin(np); a.failed = 0; a.blocked = false; saveDb(db);
+    showMsg('unbMsg', t('okUnblocked'), false);
+    setTimeout(() => { document.getElementById('unbName').value = ''; document.getElementById('unbPin').value = ''; showScreen('welcome'); }, 1200);
+  });
+  document.getElementById('btnBlkBack').addEventListener('click', () => showScreen('welcome'));
+
+  // ---------- menu ----------
+  function renderMenu() {
+    const a = acct();
+    if (!a) return;
+    document.getElementById('menuName').textContent = a.name;
+    document.getElementById('menuBalance').textContent = fmt(a.balance);
+  }
+  function addTxn(a, type, amount, note) {
+    a.txns.push({ id: ++nextTxnId, type: type, amount: amount, date: nowLabel(), after: a.balance, note: note || '' });
+    if (a.txns.length > 50) a.txns = a.txns.slice(-50);
+  }
+  function showReceipt(title, lines) {
+    document.getElementById('rcTitle').textContent = title;
+    let html = '<div class="r-title">ARYAN BANK ATM</div>';
+    lines.forEach(l => { html += '<div class="r-line"><span>' + l[0] + '</span><span>' + l[1] + '</span></div>'; });
+    html += '<div class="r-center">' + nowLabel() + ' • ' + t('doneBtn') + '</div>';
+    document.getElementById('rcBody').innerHTML = html;
+    showScreen('receipt');
+  }
+  document.getElementById('mBalance').addEventListener('click', () => {
+    const a = acct();
+    showReceipt(t('balanceEnq'), [[t('cardLabel'), prettyCard(a.card)], [t('balance'), fmt(a.balance)]]);
+  });
+  document.getElementById('mExit').addEventListener('click', logout);
+  document.getElementById('btnRcDone').addEventListener('click', () => { renderMenu(); showScreen('menu'); });
+
+  // ---------- amount screen (withdraw / deposit / fast cash) ----------
+  let amtMode = 'withdraw', amtBuf = '';
+  function openAmount(mode) {
+    amtMode = mode; amtBuf = '';
+    const titles = { withdraw: t('withdraw'), deposit: t('deposit'), fast: t('fastCash') };
+    document.getElementById('amtTitle').textContent = titles[mode];
+    document.getElementById('amtHint').textContent = mode === 'withdraw'
+      ? t('errDaily').replace(/:.*$/, '') + ' — ₹40,000 / ' + t('txnDate')
+      : '';
+    const quick = document.getElementById('amtQuick');
+    quick.innerHTML = '';
+    if (mode !== 'deposit') {
+      [500, 1000, 2000, 5000].forEach(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = fmt(v);
+        b.addEventListener('click', () => { amtBuf = String(v); paintAmt(); });
+        quick.appendChild(b);
+      });
+    }
+    paintAmt();
+    showMsg('amtMsg', '');
+    showScreen('amount');
+  }
+  function paintAmt() {
+    const v = amtBuf === '' ? 0 : parseInt(amtBuf, 10);
+    document.getElementById('amtDisplay').textContent = fmt(v);
+  }
+  document.getElementById('amtPad').addEventListener('click', (e) => {
+    const k = e.target.getAttribute('data-a');
+    if (!k) return;
+    if (k === 'clear') amtBuf = '';
+    else if (amtBuf.length < 6) amtBuf += k;
+    paintAmt();
+  });
+  document.getElementById('btnAmtCancel').addEventListener('click', () => { renderMenu(); showScreen('menu'); });
+  document.getElementById('btnAmtConfirm').addEventListener('click', () => {
+    const a = acct();
+    const amount = amtBuf === '' ? 0 : parseInt(amtBuf, 10);
+    if (!amount || amount <= 0) { showMsg('amtMsg', t('errAmt'), true); return; }
+    if (amtMode === 'deposit') {
+      a.balance += amount;
+      addTxn(a, 'deposit', amount);
+      saveDb(db);
+      showReceipt(t('okDeposit'), [[t('txnAmount'), '+' + fmt(amount)], [t('txnBalance'), fmt(a.balance)]]);
+      return;
+    }
+    // withdraw / fast cash
+    if (amount % 100 !== 0) { showMsg('amtMsg', t('errMultiple100'), true); return; }
+    if (amount > a.balance) { showMsg('amtMsg', t('errInsufficient'), true); return; }
+    if (a.daily.date !== todayStr()) a.daily = { date: todayStr(), total: 0 };
+    if (a.daily.total + amount > DAILY_LIMIT) {
+      showMsg('amtMsg', t('errDaily') + fmt(DAILY_LIMIT - a.daily.total), true);
+      return;
+    }
+    a.balance -= amount;
+    a.daily.total += amount;
+    addTxn(a, amtMode === 'fast' ? 'fast' : 'withdraw', -amount);
+    saveDb(db);
+    let notes = [];
+    let rem = amount;
+    [2000, 500, 200, 100].forEach(d => {
+      const n = Math.floor(rem / d);
+      if (n > 0) { notes.push(n + ' × ' + fmt(d)); rem -= n * d; }
+    });
+    showReceipt(amtMode === 'fast' ? t('okFast') : t('okWithdraw'), [
+      [t('txnAmount'), '−' + fmt(amount)],
+      [t('notes'), notes.join(', ')],
+      [t('txnBalance'), fmt(a.balance)]
+    ]);
+  });
+  document.getElementById('mWithdraw').addEventListener('click', () => openAmount('withdraw'));
+  document.getElementById('mDeposit').addEventListener('click', () => openAmount('deposit'));
+  document.getElementById('mFast').addEventListener('click', () => openAmount('fast'));
+
+  // ---------- transfer ----------
+  document.getElementById('mTransfer').addEventListener('click', () => { showMsg('trMsg', ''); showScreen('transfer'); });
+  document.getElementById('btnTrBack').addEventListener('click', () => { renderMenu(); showScreen('menu'); });
+  document.getElementById('trTo').addEventListener('input', (e) => {
+    const d = digitsOnly(e.target.value).slice(0, 16);
+    e.target.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+  });
+  document.getElementById('btnTrGo').addEventListener('click', () => {
+    const a = acct();
+    const to = digitsOnly(document.getElementById('trTo').value);
+    const amount = parseInt(digitsOnly(document.getElementById('trAmt').value) || '0', 10);
+    if (to.length !== 16) { showMsg('trMsg', t('errCard16'), true); return; }
+    if (to === a.card) { showMsg('trMsg', t('errSelf'), true); return; }
+    const b = db.accounts[to];
+    if (!b) { showMsg('trMsg', t('errToNotFound'), true); return; }
+    if (!amount || amount <= 0) { showMsg('trMsg', t('errAmt'), true); return; }
+    if (amount > a.balance) { showMsg('trMsg', t('errInsufficient'), true); return; }
+    a.balance -= amount;
+    b.balance += amount;
+    addTxn(a, 'transfer-out', -amount, b.name);
+    addTxn(b, 'transfer-in', amount, a.name);
+    saveDb(db);
+    showReceipt(t('okTransfer'), [
+      [t('txnTo'), prettyCard(to)],
+      [t('txnAmount'), '−' + fmt(amount)],
+      [t('txnBalance'), fmt(a.balance)]
+    ]);
+  });
+
+  // ---------- statement ----------
+  document.getElementById('mStatement').addEventListener('click', () => {
+    const a = acct();
+    const list = document.getElementById('stmtList');
+    const txns = a.txns.slice(-10).reverse();
+    if (!txns.length) { list.innerHTML = '<div class="empty">' + t('noTxns') + '</div>'; }
+    else {
+      const labels = { opening: t('opening'), deposit: t('okDeposit'), withdraw: t('okWithdraw'), fast: t('okFast'), 'transfer-out': t('sent'), 'transfer-in': t('received') };
+      list.innerHTML = txns.map(x => {
+        const neg = x.amount < 0;
+        const label = labels[x.type] || x.type;
+        const note = x.note ? ' (' + x.note + ')' : '';
+        return '<div class="txn"><div><div class="t-type">' + label + note + '</div><div class="t-date">' + x.date + ' • ' + t('txnBalance') + ' ' + fmt(x.after) + '</div></div><div class="t-amt ' + (neg ? 'neg' : 'pos') + '">' + (neg ? '−' : '+') + fmt(Math.abs(x.amount)) + '</div></div>';
+      }).join('');
+    }
+    showScreen('statement');
+  });
+  document.getElementById('btnStmtBack').addEventListener('click', () => { renderMenu(); showScreen('menu'); });
+
+  // ---------- PIN change ----------
+  document.getElementById('mPinChange').addEventListener('click', () => { showMsg('pcMsg', ''); showScreen('pinchange'); });
+  document.getElementById('btnPcBack').addEventListener('click', () => { renderMenu(); showScreen('menu'); });
+  document.getElementById('btnPcSave').addEventListener('click', () => {
+    const a = acct();
+    const oldP = document.getElementById('pcOld').value;
+    const n1 = document.getElementById('pcNew').value;
+    const n2 = document.getElementById('pcNew2').value;
+    if (hashPin(oldP) !== a.pinHash) { showMsg('pcMsg', t('errOldPin'), true); return; }
+    if (!/^\d{4}$/.test(n1)) { showMsg('pcMsg', t('errPin4'), true); return; }
+    if (n1 !== n2) { showMsg('pcMsg', t('errPinMatch'), true); return; }
+    a.pinHash = hashPin(n1); saveDb(db);
+    document.getElementById('pcOld').value = '';
+    document.getElementById('pcNew').value = '';
+    document.getElementById('pcNew2').value = '';
+    showMsg('pcMsg', t('okPinChanged'), false);
+    setTimeout(() => { renderMenu(); showScreen('menu'); }, 1200);
+  });
+
+  // ---------- language ----------
+  document.getElementById('langBtn').addEventListener('click', () => {
+    lang = lang === 'en' ? 'hi' : 'en';
+    applyLang();
+  });
+
+  applyLang();
+</script>
+</body>
+</html>
